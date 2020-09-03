@@ -1,4 +1,4 @@
-# mesh_splitting
+# Mesh_splitting
 Split a STL mesh into face connected submeshes. 
 
 ## Usage
