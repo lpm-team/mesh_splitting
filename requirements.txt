@@ -1,4 +1,6 @@
-pip3 install trimesh
-pip3 install networkx
-pip3 install texttable
+numpy
+scipy
+trimesh
+networkx
+texttable
 
