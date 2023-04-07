@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-import trimesh, argparse, os
+import trimesh, argparse, os, math
 import numpy as np
 import networkx as nx
 from texttable import Texttable
+
+
+def compute_sphericity(S, V):
+    return math.pi**(1/3) * (6 * V)**(2/3) / S
 
 def split_mesh(args):
 
@@ -18,13 +22,15 @@ def split_mesh(args):
             print('Loading mesh \'{}\'.'.format(args.input_file))
         mesh = trimesh.load(args.input_file)
 
+    vs = float(args.voxel_size)
+
     # Compute basic statistics on input mesh
     NT = mesh.faces.shape[0]
     BC = mesh.body_count
     WT = mesh.is_watertight
     IV = mesh.is_volume
-    S = mesh.area/10**6
-    V = mesh.volume/10**9
+    S = mesh.area*vs**2
+    V = mesh.volume*vs**3
     
     if args.verbose:
         print('Input mesh contains {} triangles forming {} connected components.  '.format(NT, BC))
@@ -39,8 +45,8 @@ def split_mesh(args):
     min_triangles = max(args.min_triangles, int(NT*args.min_triangles_percentage))
 
     # Iterate on face subgroups, build and clean submesh and save it
-    rows=[('Name','Volume','Surface','Surface/Volume', 'Triangles', 'Watertight/Vol')]
-    rows.append([args.input_mesh_name,V,S,S/V,NT,'{}/{}'.format(WT,IV)])
+    rows=[('Name','Volume','Surface','Surface/Volume', 'Sphericity', 'Triangles', 'Watertight/Vol')]
+    rows.append([args.input_mesh_name,V,S,S/V,compute_sphericity(S,V),NT,'{}/{}'.format(WT,IV)])
     for (i,group) in enumerate(sorted(groups, key=list.__len__, reverse=True)):
         if (i>=args.max_objects) or (len(group) < min_triangles):
             break
@@ -50,7 +56,8 @@ def split_mesh(args):
         m.fix_normals(multibody=False)
         m.fill_holes()
         rows.append((args.output_mesh_name.format(i),
-            m.volume/10**9, m.area/10**6, (m.area/10**6)/(m.volume/10**9), 
+            m.volume*vs**3, m.area*vs**2, (m.area*vs**2)/(m.volume*vs**3),
+            compute_sphericity(m.area*vs**2, m.volume*vs**3),
             m.faces.shape[0], '{}/{}'.format(m.is_watertight, m.is_volume)))
         m.export(args.output_basename.format(i))
     
@@ -77,6 +84,8 @@ if __name__ == '__main__':
             dest='clean_input_mesh', help='Clean input mesh (may take some time).')
     main_args.add_argument('-nv', '--no-verbose', action='store_false',
             dest='verbose', help='Disable verbosity.')
+    main_args.add_argument('-vs', '--voxel-size', type=float,
+            dest='voxel_size', help='Voxel size factor.', default=1.)
 
     mesh_args = parser.add_argument_group('Mesh parameters')
     mesh_args.add_argument('-mo', '--max-objects', type=int, default=np.inf, dest='max_objects', 
